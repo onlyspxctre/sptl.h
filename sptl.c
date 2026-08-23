@@ -299,6 +299,19 @@ static void sptl_test_ht_sv_insert(void **state) {
     sp_ht_free(&ht);
 }
 
+static void sptl_test_zerolen_sv_hash(void **state) {
+    (void) state;
+
+    Sp_String_View nothing = {0};
+    Sp_String_View zero_count = {
+        .ptr = "freefireflies",
+        .count = 0,
+    };
+
+    assert_true(sp_sv_hash_fnv(&nothing) == sp_sv_hash_fnv(&zero_count));
+    assert_true(sp_sv_hash_fnv(&nothing) == hash_fnv(&sp_cstr(""), 0));
+}
+
 static void sptl_test_mh_insert(void **state) {
     (void) state;
 
@@ -467,6 +480,7 @@ static const struct CMUnitTest sptl_tests[] = {
     cmocka_unit_test(sptl_test_ht_insert),
     cmocka_unit_test(sptl_test_ht_dup_insert),
     cmocka_unit_test(sptl_test_ht_sv_insert),
+    cmocka_unit_test(sptl_test_zerolen_sv_hash),
 
     /* Sp_Min_Heap */
     cmocka_unit_test(sptl_test_mh_insert),

@@ -508,7 +508,6 @@ static inline uint32_t sp_ht_streq(const char *const *s1, const char *const *s2)
  * Re-hashes entire table at 2x capacity on insertion when load factor reaches the ratio as defined by
  * `SP_HT_LOAD_CAPACITY` (default = 0.9).
  */
-// TODO: strlen is undefined for non string types, meaning only const char* keys are supported as of right now
 #define Sp_Hash_Table(K, T)                        \
     struct {                                       \
         Sp_Dynamic_Array(Sp_Dynamic_Array(struct { \
