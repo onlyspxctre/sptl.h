@@ -508,15 +508,20 @@ static inline uint32_t sp_ht_streq(const char *const *s1, const char *const *s2)
  * Re-hashes entire table at 2x capacity on insertion when load factor reaches the ratio as defined by
  * `SP_HT_LOAD_CAPACITY` (default = 0.9).
  */
-#define Sp_Hash_Table(K, T)                        \
-    struct {                                       \
-        Sp_Dynamic_Array(Sp_Dynamic_Array(struct { \
-            K key;                                 \
-            T value;                               \
-        })) table;                                 \
-        size_t count;                              \
-        uint32_t (*hash)(K const *);               \
-        uint32_t (*equal)(K const *, K const *);   \
+#define Sp_Hash_Table_Node(K, T) \
+    struct {                     \
+        K key;                   \
+        T value;                 \
+    }
+
+#define Sp_Hash_Table_Bucket(K, T) Sp_Dynamic_Array(Sp_Hash_Table_Node(K, T))
+
+#define Sp_Hash_Table(K, T)                                  \
+    struct {                                                 \
+        Sp_Dynamic_Array(Sp_Hash_Table_Bucket(K, T)) table; \
+        size_t count;                                        \
+        uint32_t (*hash)(K const *);                         \
+        uint32_t (*equal)(K const *, K const *);             \
     }
 
 #define sp_ht_node_t(ht) __typeof__(*(ht)->table.data->data)
