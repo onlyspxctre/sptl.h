@@ -225,6 +225,18 @@ static inline void __sp_da_alloc(void **data, size_t *capacity, size_t new_capac
 
 typedef Sp_Dynamic_Array(char) Sp_String_Builder;
 
+static inline void sp_sb_append_c(Sp_String_Builder *sb, char c) {
+    sp_da_push(sb, (char) c);
+    sp_da_push(sb, '\0');
+    --sb->count;
+}
+
+static inline void sp_sb_append(Sp_String_Builder *sb, const char *cstr) {
+    for (size_t i = 0; i < strlen(cstr); ++i) {
+        sp_sb_append_c(sb, cstr[i]);
+    }
+}
+
 /*
  * Appends formatted `format` to `sb`, extending the dynamic array if necessary.
  *
