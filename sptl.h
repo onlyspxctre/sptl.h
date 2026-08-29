@@ -237,6 +237,67 @@ static inline void sp_sb_append(Sp_String_Builder *sb, const char *cstr) {
     }
 }
 
+static inline void sp_sb_append_dec_ex(Sp_String_Builder *sb, int64_t val, uint64_t padding) {
+    uint64_t uval;
+    if (val < 0) {
+        sp_sb_append_c(sb, '-');
+        uval = -(uint64_t) val;
+    } else {
+        uval = (uint64_t) val;
+    }
+
+    size_t start = sb->count;
+
+    do {
+        sp_sb_append_c(sb, '0' + (uval % 10));
+        uval /= 10;
+    } while (uval > 0);
+
+    while (sb->count - (uint64_t) start < padding) {
+        sp_sb_append_c(sb, '0');
+    }
+
+    size_t end = sb->count - 1;
+
+    while (start < end) {
+        sp_swap(&sb->data[start], &sb->data[end]);
+        ++start;
+        --end;
+    }
+}
+
+static inline void sp_sb_append_dec(Sp_String_Builder *sb, int64_t val) {
+    sp_sb_append_dec_ex(sb, val, 0);
+}
+
+static inline void sp_sb_append_hex_ex(Sp_String_Builder *sb, int64_t val, uint8_t lower, uint64_t padding) {
+    static const char LOWER_HEX[] = "0123456789abcdef";
+    static const char UPPER_HEX[] = "0123456789ABCDEF";
+
+    size_t start = sb->count;
+
+    do {
+        sp_sb_append_c(sb, lower ? LOWER_HEX[val & 0xF] : UPPER_HEX[val & 0xF]);
+        val >>= 4;
+    } while (val > 0);
+
+    while (sb->count - (uint64_t) start < padding) {
+        sp_sb_append_c(sb, '0');
+    }
+
+    size_t end = sb->count - 1;
+
+    while (start < end) {
+        sp_swap(&sb->data[start], &sb->data[end]);
+        ++start;
+        --end;
+    }
+}
+
+static inline void sp_sb_append_hex(Sp_String_Builder *sb, int64_t val, uint8_t lower) {
+    sp_sb_append_hex_ex(sb, val, lower, 0);
+}
+
 /*
  * Appends formatted `format` to `sb`, extending the dynamic array if necessary.
  *
@@ -261,7 +322,7 @@ __attribute__((format(printf, 2, 3))) static inline int sp_sb_appendf(Sp_String_
         // Growing may realloc and move sb->data, so a format argument that
         // aliases the buffer (e.g. appending a view of sb onto itself) would
         // dangle. Format into a temporary first, then append after the move.
-        char *tmp = malloc((size_t) count + 1);
+        char *tmp = (char *) malloc((size_t) count + 1);
         assert(tmp);
 
         va_start(arg, format);

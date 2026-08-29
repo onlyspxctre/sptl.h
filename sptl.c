@@ -82,6 +82,50 @@ static void sptl_test_sb_appendf(void **state) {
     assert_true(sb.capacity == 0);
 }
 
+static void sptl_test_sb_append_dec(void **state) {
+    (void) state;
+
+    Sp_String_Builder sb = {0};
+
+    sp_sb_append_dec(&sb, 37);
+    sp_sb_append_dec_ex(&sb, 01, 2);
+
+    assert_true(strcmp(sb.data, "3701") == 0);
+    assert_true(sp_sv_eq(&sp_cstr_slice(sb.data), &sp_cstr_slice("3701")));
+
+    sp_sb_append_dec_ex(&sb, 00005, 5);
+
+    assert_true(strcmp(sb.data, "370100005") == 0);
+    assert_true(sp_sv_eq(&sp_cstr_slice(sb.data), &sp_cstr_slice("370100005")));
+
+    sp_da_clear(&sb);
+    sp_sb_append_dec(&sb, -3701);
+
+    assert_true(strcmp(sb.data, "-3701") == 0);
+    assert_true(sp_sv_eq(&sp_cstr_slice(sb.data), &sp_cstr_slice("-3701")));
+
+    sp_da_free(&sb);
+}
+
+static void sptl_test_sb_append_hex(void **state) {
+    (void) state;
+
+    Sp_String_Builder sb = {0};
+
+    sp_sb_append_hex(&sb, 0x37, 0);
+    sp_sb_append_hex_ex(&sb, 0x01, 0, 2);
+
+    assert_true(strcmp(sb.data, "3701") == 0);
+    assert_true(sp_sv_eq(&sp_cstr_slice(sb.data), &sp_cstr_slice("3701")));
+
+    sp_sb_append_hex(&sb, 0xABCDEF, 0);
+
+    assert_true(strcmp(sb.data, "3701ABCDEF") == 0);
+    assert_true(sp_sv_eq(&sp_cstr_slice(sb.data), &sp_cstr_slice("3701ABCDEF")));
+
+    sp_da_free(&sb);
+}
+
 static void sptl_test_sv(void **state) {
     (void) state;
 
@@ -464,6 +508,8 @@ static const struct CMUnitTest sptl_tests[] = {
 
     /* Sp_String_Builder */
     cmocka_unit_test(sptl_test_sb_appendf),
+    cmocka_unit_test(sptl_test_sb_append_dec),
+    cmocka_unit_test(sptl_test_sb_append_hex),
 
     /* Sp_String_Slice */
     cmocka_unit_test(sptl_test_sv),
