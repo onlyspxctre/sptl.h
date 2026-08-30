@@ -359,10 +359,14 @@ typedef struct {
     size_t count;
 } Sp_String_View;
 
-// TODO: C23 can make this macro static const, which turns this macro into a zero cost abstraction;
-// C11 forces this to be created as a stack variable at runtime, which incurs runtime overhead
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L
+#define sp_cstr(literal) \
+    (static const char *const) { literal }
+#else
 #define sp_cstr(literal) \
     (const char *const) { literal }
+#endif
+
 #define SP_SV_FMT "%.*s"
 #define sp_sv_arg(sv) ((int) ((sv).count > INT32_MAX ? INT32_MAX : (sv).count)), (sv).ptr
 
