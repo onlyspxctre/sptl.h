@@ -362,6 +362,9 @@ typedef struct {
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L
 #define sp_cstr(literal) \
     (static const char *const) { literal }
+
+#define sp_cstr_static_slice(cstr) \
+    (static const Sp_String_View) { .ptr = cstr, .count = sizeof(cstr) - 1 }
 #else
 #define sp_cstr(literal) \
     (const char *const) { literal }
