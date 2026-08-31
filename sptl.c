@@ -289,12 +289,13 @@ static void sptl_test_ht_insert(void **state) {
     assert_true(ptr->value == 4);
 
     sp_ht_free(&ht);
-    assert_true(ht.table.data == NULL);
-    assert_true(ht.table.count == 0);
-    assert_true(ht.table.capacity == 0);
+    assert_true(ht.buckets == NULL);
+    assert_true(ht.count == 0);
+    assert_true(ht.capacity == 0);
     assert_true(ht.count == 0);
 }
 
+// Sp_Hash_Table should not replace already stored values with duplicate inserts.
 static void sptl_test_ht_dup_insert(void **state) {
     (void) state;
 
@@ -309,12 +310,16 @@ static void sptl_test_ht_dup_insert(void **state) {
     assert_true(ptr->value == 5);
 
     sp_ht_insert(&ht, sp_cstr("Bob"), 10);
-    assert_true(ptr->value == 10);
+    assert_true(ptr->value == 5);
 
     sp_ht_insert(&ht, sp_cstr("Bob"), 15);
-    assert_true(ptr->value == 15);
+    assert_true(ptr->value == 5);
 
     sp_ht_free(&ht);
+    assert_true(ht.buckets == NULL);
+    assert_true(ht.count == 0);
+    assert_true(ht.capacity == 0);
+    assert_true(ht.count == 0);
 }
 
 static void sptl_test_ht_sv_insert(void **state) {
@@ -334,11 +339,11 @@ static void sptl_test_ht_sv_insert(void **state) {
 
     sp_ht_insert(&ht, sp_cstr_slice("Bob"), 7);
     sp_ht_get(&ht, sv, &ptr);
-    assert_true(ptr->value == 7);
+    assert_true(ptr->value == 5);
 
     sp_ht_insert(&ht, sv, 9);
     sp_ht_get(&ht, sv, &ptr);
-    assert_true(ptr->value == 9);
+    assert_true(ptr->value == 5);
 
     sp_ht_free(&ht);
 }
