@@ -745,8 +745,7 @@ static inline uint64_t sp_bit_ceil_u64(uint64_t val) {
  * This pointer can be invalidated by any subsequent instructions to the `Sp_Hash_Table` object. */
 #define sp_ht_get(ht, __key__, sp_ht_node_t_ptr)                                            \
     do {                                                                                    \
-        assert((ht)->hash);                                                                 \
-        assert((ht)->equal);                                                                \
+        if (!(ht)->hash || !(ht)->equal) break;                                             \
         if ((sp_ht_node_t_ptr)) {                                                           \
             *((sp_ht_node_t_ptr)) = NULL;                                                   \
             sp_ht_key_t(ht) __sp_ht_get_key = (__key__);                                    \
