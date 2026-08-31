@@ -564,7 +564,7 @@ static inline uint32_t hash_fnv(const char *const *data, const size_t bytes) {
     uint32_t hash = FNV_OFFSET_BASIS_32;
 
     for (size_t i = 0; i < bytes; ++i) {
-        hash = (hash ^ (unsigned) (*data)[i]) * FNV_PRIME_32;
+        hash = (hash ^ (unsigned char) (*data)[i]) * FNV_PRIME_32;
     }
 
     return hash;
