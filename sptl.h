@@ -215,11 +215,11 @@ static inline void __sp_da_alloc(void **data, size_t *capacity, size_t new_capac
 /*
  * Clears the dynamic array, but does NOT free it.
  */
-#define sp_da_clear(da)                                              \
-    do {                                                             \
-        if (!(da)->data || (da)->count == 0) break;                  \
-        memset((da)->data, 0, (da)->capacity * sizeof(*(da)->data)); \
-        (da)->count = 0;                                             \
+#define sp_da_clear(da)                             \
+    do {                                            \
+        if (!(da)->data || (da)->count == 0) break; \
+        ((char *) (da)->data)[0] = '\0';            \
+        (da)->count = 0;                            \
     } while (0)
 
 #define sp_da_free(da)                  \
