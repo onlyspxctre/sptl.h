@@ -649,6 +649,7 @@ static inline uint64_t sp_bit_ceil_u64(uint64_t val) {
     struct {                     \
         K key;                   \
         T value;                 \
+        uint32_t hash;           \
     }
 
 #define Sp_Hash_Table(K, T)                      \
@@ -669,15 +670,16 @@ static inline uint64_t sp_bit_ceil_u64(uint64_t val) {
 #define SP_HT_INIT_CAP 16
 #define SP_HT_PSL_SENTINEL UINT8_MAX
 
-#define __sp_ht_insert(ht, __key__, __value__) __sp_ht_insert_impl(ht, __key__, __value__, 1)
-#define __sp_ht_reinsert(ht, __key__, __value__) __sp_ht_insert_impl(ht, __key__, __value__, 0)
+#define __sp_ht_insert(ht, __key__, __value__) __sp_ht_insert_impl(ht, __key__, __value__, 1, NULL)
+#define __sp_ht_reinsert(ht, __key__, __value__, __hash__) __sp_ht_insert_impl(ht, __key__, __value__, 0, __hash__)
 
-#define __sp_ht_insert_impl(ht, __key__, __value__, __check_key__)                                               \
+#define __sp_ht_insert_impl(ht, __key__, __value__, __check_key__, __hash__)                                     \
     do {                                                                                                         \
         sp_ht_key_t(ht) __sp_ht_insert_key = (__key__);                                                          \
         sp_ht_value_t(ht) __sp_ht_insert_value = (__value__);                                                    \
+        uint32_t __sp_ht_insert_hash = (__hash__) ? *(uint32_t *) (__hash__) : (ht)->hash(&__sp_ht_insert_key);  \
         uint8_t __sp_ht_insert_psl = 0;                                                                          \
-        size_t __sp_ht_insert_probe = (ht)->hash(&__sp_ht_insert_key) & ((ht)->capacity - 1);                    \
+        size_t __sp_ht_insert_probe = __sp_ht_insert_hash & ((ht)->capacity - 1);                                \
         bool __sp_ht_insert_die = false;                                                                         \
         while ((ht)->psls[__sp_ht_insert_probe] != SP_HT_PSL_SENTINEL) {                                         \
             if ((__check_key__) && (ht)->equal(&__sp_ht_insert_key, &(ht)->buckets[__sp_ht_insert_probe].key)) { \
@@ -687,6 +689,7 @@ static inline uint64_t sp_bit_ceil_u64(uint64_t val) {
             if (__sp_ht_insert_psl > (ht)->psls[__sp_ht_insert_probe]) {                                         \
                 sp_swap(&(ht)->buckets[__sp_ht_insert_probe].key, &__sp_ht_insert_key);                          \
                 sp_swap(&(ht)->buckets[__sp_ht_insert_probe].value, &__sp_ht_insert_value);                      \
+                sp_swap(&(ht)->buckets[__sp_ht_insert_probe].hash, &__sp_ht_insert_hash);                        \
                 sp_swap(&(ht)->psls[__sp_ht_insert_probe], &__sp_ht_insert_psl);                                 \
             }                                                                                                    \
             if (__sp_ht_insert_psl < SP_HT_PSL_SENTINEL - 1) ++__sp_ht_insert_psl;                               \
@@ -695,53 +698,54 @@ static inline uint64_t sp_bit_ceil_u64(uint64_t val) {
         if (__sp_ht_insert_die) break;                                                                           \
         (ht)->buckets[__sp_ht_insert_probe].key = __sp_ht_insert_key;                                            \
         (ht)->buckets[__sp_ht_insert_probe].value = __sp_ht_insert_value;                                        \
+        (ht)->buckets[__sp_ht_insert_probe].hash = __sp_ht_insert_hash;                                          \
         (ht)->psls[__sp_ht_insert_probe] = __sp_ht_insert_psl;                                                   \
         ++(ht)->count;                                                                                           \
     } while (0)
 
-#define sp_ht_reserve(ht, __expected__)                                                   \
-    do {                                                                                  \
-        size_t expected = (__expected__);                                                 \
-        expected = sp_bit_ceil(expected);                                                 \
-        if (!(ht)->hash) {                                                                \
-            (ht)->hash = _Generic((ht)->buckets->key,                                     \
-                const char *: &sp_cstr_hash_fnv,                                          \
-                Sp_String_View: &sp_sv_hash_fnv,                                          \
-                default: NULL);                                                           \
-        }                                                                                 \
-        if (!(ht)->equal) {                                                               \
-            (ht)->equal = _Generic((ht)->buckets->key,                                    \
-                const char *: &sp_ht_streq,                                               \
-                Sp_String_View: &sp_sv_eq,                                                \
-                default: NULL);                                                           \
-        }                                                                                 \
-        if ((ht)->capacity == 0) {                                                        \
-            (ht)->capacity = SP_HT_INIT_CAP > expected ? SP_HT_INIT_CAP : expected;       \
-            (ht)->buckets = calloc((ht)->capacity, sizeof(*(ht)->buckets));               \
-            (ht)->psls = malloc((ht)->capacity * sizeof(*(ht)->psls));                    \
-            assert((ht)->buckets);                                                        \
-            assert((ht)->psls);                                                           \
-            memset((ht)->psls, SP_HT_PSL_SENTINEL, (ht)->capacity * sizeof(*(ht)->psls)); \
-        } else if (expected > (ht)->capacity) {                                           \
-            __typeof__((ht)->buckets) old_buckets = (ht)->buckets;                        \
-            __typeof__((ht)->psls) old_psls = (ht)->psls;                                 \
-            size_t old_count = (ht)->count;                                               \
-            size_t old_capacity = (ht)->capacity;                                         \
-            (ht)->buckets = calloc(expected, sizeof(*(ht)->buckets));                     \
-            (ht)->psls = malloc(expected * sizeof(*(ht)->psls));                          \
-            (ht)->count = 0;                                                              \
-            (ht)->capacity = expected;                                                    \
-            assert((ht)->buckets);                                                        \
-            assert((ht)->psls);                                                           \
-            memset((ht)->psls, SP_HT_PSL_SENTINEL, expected * sizeof(*(ht)->psls));       \
-            for (size_t i = 0; i < old_capacity; ++i) {                                   \
-                if (old_psls[i] == SP_HT_PSL_SENTINEL) continue;                          \
-                __sp_ht_reinsert(ht, old_buckets[i].key, old_buckets[i].value);           \
-            }                                                                             \
-            assert(old_count == (ht)->count);                                             \
-            free(old_buckets);                                                            \
-            free(old_psls);                                                               \
-        }                                                                                 \
+#define sp_ht_reserve(ht, __expected__)                                                               \
+    do {                                                                                              \
+        size_t expected = (__expected__);                                                             \
+        expected = sp_bit_ceil(expected);                                                             \
+        if (!(ht)->hash) {                                                                            \
+            (ht)->hash = _Generic((ht)->buckets->key,                                                 \
+                const char *: &sp_cstr_hash_fnv,                                                      \
+                Sp_String_View: &sp_sv_hash_fnv,                                                      \
+                default: NULL);                                                                       \
+        }                                                                                             \
+        if (!(ht)->equal) {                                                                           \
+            (ht)->equal = _Generic((ht)->buckets->key,                                                \
+                const char *: &sp_ht_streq,                                                           \
+                Sp_String_View: &sp_sv_eq,                                                            \
+                default: NULL);                                                                       \
+        }                                                                                             \
+        if ((ht)->capacity == 0) {                                                                    \
+            (ht)->capacity = SP_HT_INIT_CAP > expected ? SP_HT_INIT_CAP : expected;                   \
+            (ht)->buckets = calloc((ht)->capacity, sizeof(*(ht)->buckets));                           \
+            (ht)->psls = malloc((ht)->capacity * sizeof(*(ht)->psls));                                \
+            assert((ht)->buckets);                                                                    \
+            assert((ht)->psls);                                                                       \
+            memset((ht)->psls, SP_HT_PSL_SENTINEL, (ht)->capacity * sizeof(*(ht)->psls));             \
+        } else if (expected > (ht)->capacity) {                                                       \
+            __typeof__((ht)->buckets) old_buckets = (ht)->buckets;                                    \
+            __typeof__((ht)->psls) old_psls = (ht)->psls;                                             \
+            size_t old_count = (ht)->count;                                                           \
+            size_t old_capacity = (ht)->capacity;                                                     \
+            (ht)->buckets = calloc(expected, sizeof(*(ht)->buckets));                                 \
+            (ht)->psls = malloc(expected * sizeof(*(ht)->psls));                                      \
+            (ht)->count = 0;                                                                          \
+            (ht)->capacity = expected;                                                                \
+            assert((ht)->buckets);                                                                    \
+            assert((ht)->psls);                                                                       \
+            memset((ht)->psls, SP_HT_PSL_SENTINEL, expected * sizeof(*(ht)->psls));                   \
+            for (size_t i = 0; i < old_capacity; ++i) {                                               \
+                if (old_psls[i] == SP_HT_PSL_SENTINEL) continue;                                      \
+                __sp_ht_reinsert(ht, old_buckets[i].key, old_buckets[i].value, &old_buckets[i].hash); \
+            }                                                                                         \
+            assert(old_count == (ht)->count);                                                         \
+            free(old_buckets);                                                                        \
+            free(old_psls);                                                                           \
+        }                                                                                             \
     } while (0)
 
 /* Points `sp_ht_node_t_ptr` to the `sp_ht_node_t` instance containing the key, or NULL if not found.
