@@ -669,31 +669,34 @@ static inline uint64_t sp_bit_ceil_u64(uint64_t val) {
 #define SP_HT_INIT_CAP 16
 #define SP_HT_PSL_SENTINEL UINT8_MAX
 
-#define __sp_ht_insert(ht, __key__, __value__)                                                \
-    do {                                                                                      \
-        sp_ht_key_t(ht) __sp_ht_insert_key = (__key__);                                       \
-        sp_ht_value_t(ht) __sp_ht_insert_value = (__value__);                                 \
-        uint8_t __sp_ht_insert_psl = 0;                                                       \
-        size_t __sp_ht_insert_probe = (ht)->hash(&__sp_ht_insert_key) & ((ht)->capacity - 1); \
-        bool __sp_ht_insert_die = false;                                                      \
-        while ((ht)->psls[__sp_ht_insert_probe] != SP_HT_PSL_SENTINEL) {                      \
-            if ((ht)->equal(&__sp_ht_insert_key, &(ht)->buckets[__sp_ht_insert_probe].key)) { \
-                __sp_ht_insert_die = true;                                                    \
-                break;                                                                        \
-            }                                                                                 \
-            if (__sp_ht_insert_psl > (ht)->psls[__sp_ht_insert_probe]) {                      \
-                sp_swap(&(ht)->buckets[__sp_ht_insert_probe].key, &__sp_ht_insert_key);       \
-                sp_swap(&(ht)->buckets[__sp_ht_insert_probe].value, &__sp_ht_insert_value);   \
-                sp_swap(&(ht)->psls[__sp_ht_insert_probe], &__sp_ht_insert_psl);              \
-            }                                                                                 \
-            if (__sp_ht_insert_psl < SP_HT_PSL_SENTINEL - 1) ++__sp_ht_insert_psl;            \
-            __sp_ht_insert_probe = (__sp_ht_insert_probe + 1) & ((ht)->capacity - 1);         \
-        }                                                                                     \
-        if (__sp_ht_insert_die) break;                                                        \
-        (ht)->buckets[__sp_ht_insert_probe].key = __sp_ht_insert_key;                         \
-        (ht)->buckets[__sp_ht_insert_probe].value = __sp_ht_insert_value;                     \
-        (ht)->psls[__sp_ht_insert_probe] = __sp_ht_insert_psl;                                \
-        ++(ht)->count;                                                                        \
+#define __sp_ht_insert(ht, __key__, __value__) __sp_ht_insert_impl(ht, __key__, __value__, 1)
+#define __sp_ht_reinsert(ht, __key__, __value__) __sp_ht_insert_impl(ht, __key__, __value__, 0)
+
+#define __sp_ht_insert_impl(ht, __key__, __value__, __check_key__)                                               \
+    do {                                                                                                         \
+        sp_ht_key_t(ht) __sp_ht_insert_key = (__key__);                                                          \
+        sp_ht_value_t(ht) __sp_ht_insert_value = (__value__);                                                    \
+        uint8_t __sp_ht_insert_psl = 0;                                                                          \
+        size_t __sp_ht_insert_probe = (ht)->hash(&__sp_ht_insert_key) & ((ht)->capacity - 1);                    \
+        bool __sp_ht_insert_die = false;                                                                         \
+        while ((ht)->psls[__sp_ht_insert_probe] != SP_HT_PSL_SENTINEL) {                                         \
+            if ((__check_key__) && (ht)->equal(&__sp_ht_insert_key, &(ht)->buckets[__sp_ht_insert_probe].key)) { \
+                __sp_ht_insert_die = true;                                                                       \
+                break;                                                                                           \
+            }                                                                                                    \
+            if (__sp_ht_insert_psl > (ht)->psls[__sp_ht_insert_probe]) {                                         \
+                sp_swap(&(ht)->buckets[__sp_ht_insert_probe].key, &__sp_ht_insert_key);                          \
+                sp_swap(&(ht)->buckets[__sp_ht_insert_probe].value, &__sp_ht_insert_value);                      \
+                sp_swap(&(ht)->psls[__sp_ht_insert_probe], &__sp_ht_insert_psl);                                 \
+            }                                                                                                    \
+            if (__sp_ht_insert_psl < SP_HT_PSL_SENTINEL - 1) ++__sp_ht_insert_psl;                               \
+            __sp_ht_insert_probe = (__sp_ht_insert_probe + 1) & ((ht)->capacity - 1);                            \
+        }                                                                                                        \
+        if (__sp_ht_insert_die) break;                                                                           \
+        (ht)->buckets[__sp_ht_insert_probe].key = __sp_ht_insert_key;                                            \
+        (ht)->buckets[__sp_ht_insert_probe].value = __sp_ht_insert_value;                                        \
+        (ht)->psls[__sp_ht_insert_probe] = __sp_ht_insert_psl;                                                   \
+        ++(ht)->count;                                                                                           \
     } while (0)
 
 #define sp_ht_reserve(ht, __expected__)                                                   \
@@ -733,7 +736,7 @@ static inline uint64_t sp_bit_ceil_u64(uint64_t val) {
             memset((ht)->psls, SP_HT_PSL_SENTINEL, expected * sizeof(*(ht)->psls));       \
             for (size_t i = 0; i < old_capacity; ++i) {                                   \
                 if (old_psls[i] == SP_HT_PSL_SENTINEL) continue;                          \
-                __sp_ht_insert(ht, old_buckets[i].key, old_buckets[i].value);             \
+                __sp_ht_reinsert(ht, old_buckets[i].key, old_buckets[i].value);           \
             }                                                                             \
             assert(old_count == (ht)->count);                                             \
             free(old_buckets);                                                            \
