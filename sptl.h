@@ -198,7 +198,21 @@ static inline void __sp_da_alloc(void **data, size_t *capacity, size_t new_capac
 #define sp_da_push(da, element)                                              \
     do {                                                                     \
         sp_da_reserve((da), !(da)->data ? SP_DA_INIT_CAP : (da)->count + 1); \
-        (da)->data[(da)->count++] = element;                                 \
+        (da)->data[(da)->count++] = (element);                               \
+    } while (0)
+
+#define sp_da_insert(da, __element__, __index__)                             \
+    do {                                                                     \
+        size_t macro_var(index) = (__index__);                               \
+        __typeof__(*(da)->data) macro_var(element);                          \
+        if (macro_var(index) > (da)->count) break;                           \
+        macro_var(element) = (__element__);                                  \
+        sp_da_reserve((da), !(da)->data ? SP_DA_INIT_CAP : (da)->count + 1); \
+        memmove((da)->data + macro_var(index) + 1,                           \
+                (da)->data + macro_var(index),                               \
+                ((da)->count - macro_var(index)) * sizeof(*(da)->data));     \
+        (da)->data[macro_var(index)] = macro_var(element);                   \
+        ++(da)->count;                                                       \
     } while (0)
 
 #define sp_da_pop(da)                                                  \

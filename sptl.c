@@ -66,6 +66,32 @@ static void sptl_test_da_pop_shrink(void **state) {
     sp_da_free(&da);
 }
 
+static void sptl_test_da_insert(void **state) {
+    (void) state;
+
+    Sp_Dynamic_Array(int) da = {0};
+
+    for (size_t i = 0; i < 4; ++i) {
+        sp_da_push(&da, (int) i + 1);
+    }
+
+    assert_true(da.count == 4);
+    assert_true(da.capacity == SP_DA_INIT_CAP);
+
+    sp_da_insert(&da, 5, 3);
+
+    assert_true(da.count == 5);
+    assert_true(da.capacity == SP_DA_INIT_CAP);
+
+    assert_true(da.data[0] == 1);
+    assert_true(da.data[1] == 2);
+    assert_true(da.data[2] == 3);
+    assert_true(da.data[3] == 5);
+    assert_true(da.data[4] == 4);
+
+    sp_da_free(&da);
+}
+
 static void sptl_test_sb_appendf(void **state) {
     (void) state;
 
@@ -510,6 +536,7 @@ static const struct CMUnitTest sptl_tests[] = {
     cmocka_unit_test(sptl_test_da_resize),
     cmocka_unit_test(sptl_test_da_pop_overflow),
     cmocka_unit_test(sptl_test_da_pop_shrink),
+    cmocka_unit_test(sptl_test_da_insert),
 
     /* Sp_String_Builder */
     cmocka_unit_test(sptl_test_sb_appendf),
@@ -536,7 +563,7 @@ static const struct CMUnitTest sptl_tests[] = {
     /* Sp_Min_Heap */
     cmocka_unit_test(sptl_test_mh_insert),
     cmocka_unit_test(sptl_test_mh_expand),
-    
+
     /* Sp_Bitset */
     cmocka_unit_test(sptl_test_bitset),
 
