@@ -987,51 +987,90 @@ static inline void __sp_bt_alloc(void **data, size_t *height, size_t new_height,
         (heap)->cmp = NULL;     \
     } while (0)
 
-typedef struct {
-    uint8_t *buffer;
+typedef struct Sp_Arena_Block {
+    struct Sp_Arena_Block *next;
     size_t offset;
     size_t capacity;
+    alignas(max_align_t) uint8_t buffer[];
+} Sp_Arena_Block;
+
+typedef struct {
+    Sp_Arena_Block *head;
+    Sp_Arena_Block *tail;
 } Sp_Arena;
 
 static inline int sp_arena_init(Sp_Arena *arena, size_t capacity) {
-    if (!arena || arena->buffer || arena->offset != 0 || arena->capacity != 0 || !capacity) {
+    if (!arena || arena->head || arena->tail || capacity > SIZE_MAX - sizeof(Sp_Arena_Block) || !capacity) {
         return -1;
     }
 
-    arena->buffer = malloc(capacity);
-    if (!arena->buffer) {
+    arena->head = malloc(sizeof(Sp_Arena_Block) + capacity);
+    if (!arena->head) {
         return -1;
     }
+    arena->tail = arena->head;
 
-    arena->offset = 0;
-    arena->capacity = capacity;
+    arena->head->next = NULL;
+    arena->head->offset = 0;
+    arena->head->capacity = capacity;
     return 0;
 }
 
 static inline void *sp_arena_alloc(Sp_Arena *arena, size_t size, size_t alignment) {
-    if (!arena || !arena->buffer || !arena->capacity || !size || !alignment || alignment & (alignment - 1) || alignment > alignof(max_align_t)) {
+    if (!arena || !arena->head || !arena->tail || !size || !alignment || alignment & (alignment - 1) || alignment > alignof(max_align_t)) {
         return NULL;
     }
 
-    size_t padding = (-arena->offset) & (alignment - 1);
-
-    if (arena->offset >= arena->capacity || padding >= arena->capacity - arena->offset || size > arena->capacity - arena->offset - padding) {
+    if (size > arena->head->capacity) {
+        // TODO: currently we do not support oversized allocations
         return NULL;
     }
 
-    arena->offset += padding + size;
-    return (void *) (arena->buffer + arena->offset - size);
+    Sp_Arena_Block *block = arena->tail;
+
+    size_t padding;
+    while (block) {
+        padding = (-block->offset) & (alignment - 1);
+
+        if (block->offset >= block->capacity || padding >= block->capacity - block->offset || size > block->capacity - block->offset - padding) {
+            if (block == block->next) {
+                // next points to itself, probably will never happen but good to check here
+                return NULL;
+            }
+            if (!block->next) {
+                block->next = malloc(sizeof(Sp_Arena_Block) + block->capacity);
+                if (!block->next) return NULL;
+                block->next->next = NULL;
+                block->next->capacity = block->capacity;
+            }
+            block->next->offset = 0; // lazy resetting a stale block after reset
+            block = block->next;
+            arena->tail = block;
+            // blocks arena->tail hasn't traversed assumed to be a reset stale block or a allocated block
+        } else {
+            break;
+        }
+    }
+
+    block->offset += padding + size;
+    return (void *) (block->buffer + block->offset - size);
 }
 
 static inline void sp_arena_reset(Sp_Arena *arena) {
-    arena->offset = 0;
+    arena->tail = arena->head;
+    arena->head->offset = 0;
 }
 
 static inline void sp_arena_destroy(Sp_Arena *arena) {
-    free(arena->buffer);
-    arena->buffer = NULL;
-    arena->offset = 0;
-    arena->capacity = 0;
+    Sp_Arena_Block *block = arena->head;
+    Sp_Arena_Block *next;
+    while (block) {
+        next = block->next;
+        free(block);
+        block = next;
+    }
+    arena->head = NULL;
+    arena->tail = NULL;
 }
 
 #define sp_arena_new(arena, T) sp_arena_alloc((arena), sizeof(T), alignof(T))
