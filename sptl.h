@@ -216,6 +216,16 @@ static inline void __sp_da_alloc(void **data, size_t *capacity, size_t new_capac
         ++(da)->count;                                                       \
     } while (0)
 
+#define sp_da_remove(da, __index__)                                          \
+    do {                                                                     \
+        size_t macro_var(index) = (__index__);                               \
+        if (macro_var(index) >= (da)->count) break;                          \
+        memmove((da)->data + macro_var(index),                               \
+                (da)->data + macro_var(index) + 1,                           \
+                ((da)->count - macro_var(index) - 1) * sizeof(*(da)->data)); \
+        --(da)->count;                                                       \
+    } while (0)
+
 #define sp_da_pop(da)                                                  \
     do {                                                               \
         if (!(da)->data || (da)->count == 0) break;                    \
