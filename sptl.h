@@ -4,8 +4,10 @@
 #include <assert.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdalign.h>
 #include <stdarg.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -984,5 +986,54 @@ static inline void __sp_bt_alloc(void **data, size_t *height, size_t new_height,
         (heap)->height = 0;     \
         (heap)->cmp = NULL;     \
     } while (0)
+
+typedef struct {
+    uint8_t *buffer;
+    size_t offset;
+    size_t capacity;
+} Sp_Arena;
+
+static inline int sp_arena_init(Sp_Arena *arena, size_t capacity) {
+    if (!arena || arena->buffer || arena->offset != 0 || arena->capacity != 0 || !capacity) {
+        return -1;
+    }
+
+    arena->buffer = malloc(capacity);
+    if (!arena->buffer) {
+        return -1;
+    }
+
+    arena->offset = 0;
+    arena->capacity = capacity;
+    return 0;
+}
+
+static inline void *sp_arena_alloc(Sp_Arena *arena, size_t size, size_t alignment) {
+    if (!arena || !arena->buffer || !arena->capacity || !size || !alignment || alignment & (alignment - 1) || alignment > alignof(max_align_t)) {
+        return NULL;
+    }
+
+    size_t padding = (-arena->offset) & (alignment - 1);
+
+    if (arena->offset >= arena->capacity || padding >= arena->capacity - arena->offset || size > arena->capacity - arena->offset - padding) {
+        return NULL;
+    }
+
+    arena->offset += padding + size;
+    return (void *) (arena->buffer + arena->offset - size);
+}
+
+static inline void sp_arena_reset(Sp_Arena *arena) {
+    arena->offset = 0;
+}
+
+static inline void sp_arena_destroy(Sp_Arena *arena) {
+    free(arena->buffer);
+    arena->buffer = NULL;
+    arena->offset = 0;
+    arena->capacity = 0;
+}
+
+#define sp_arena_new(arena, T) sp_arena_alloc((arena), sizeof(T), alignof(T))
 
 #endif
